@@ -279,7 +279,10 @@ async function main() {
 
   // Reimportar el mismo archivo no debe duplicar nada ni tocar los conteos.
   await cdp.eval(`(() => { document.querySelector('[data-view="settings"]').click(); document.querySelector('#btnRepoImport').click(); return true; })()`);
-  await sleep(1200);
+  await cdp.waitFor(
+    `/\\d+ productos · 0 nuevos · \\d+ actualizados/.test(document.querySelector('#toast').textContent)`,
+    { label: 'reimportación idempotente', timeout: 15000 }
+  );
   const secondToast = await cdp.eval('document.querySelector("#toast").textContent');
   const statsAgain = (await cdp.eval('document.querySelector("#statsRow").textContent')).replace(/\s+/g, ' ');
   ok('reimportar no duplica', /(\d+) productos · 0 nuevos · \d+ actualizados/.test(secondToast), secondToast);
