@@ -1,5 +1,7 @@
 # Inventario Ferrelink
 
+**App publicada:** <https://carlosmelendezr.github.io/FerreInventario/> — ábrela en Chrome Android e instálala desde el menú del navegador.
+
 PWA (aplicación web instalable) para hacer **conteo físico de inventario** de los productos de Odoo, incluidos los que **no tienen código de barras**, buscándolos por nombre o referencia interna.
 
 Todo se guarda **en el dispositivo** (IndexedDB). No hay servidor, no hay login, no sale ningún dato a internet. El resultado se exporta a un **Excel .xlsx** real con cinco hojas.
@@ -104,11 +106,19 @@ Abrir <http://127.0.0.1:8137>. En Chrome/Edge aparece el botón de instalar en l
 
 ## 6. Instalarla en el teléfono (Android)
 
-Una PWA necesita un origen **HTTPS** para instalarse y para que el service worker funcione. Las tres vías habituales:
+La app ya está publicada con **GitHub Pages** en <https://carlosmelendezr.github.io/FerreInventario/>, así que solo hay que:
 
-1. **Alojarla gratis** (Netlify Drop, Vercel, Cloudflare Pages, GitHub Pages): se sube la carpeta tal cual, sin compilar. Se abre la URL en Chrome Android → menú → **Instalar aplicación**. A partir de ahí funciona sin internet; los datos siguen en el teléfono.
+1. Abrir esa dirección en **Chrome Android**.
+2. Menú (⋮) → **Instalar aplicación** / *Agregar a la pantalla principal*.
+3. Abrirla desde el icono: se ve a pantalla completa, funciona sin datos móviles y los conteos quedan en el teléfono.
+
+El repositorio es <https://github.com/carlosmelendezr/FerreInventario>. Cada `push` a `main` republica el sitio automáticamente (Pages sirve la raíz de la rama, sin compilar nada).
+
+Otras vías, si algún día hacen falta:
+
+1. **Otro hosting estático** (Netlify Drop, Vercel, Cloudflare Pages): se sube la carpeta tal cual.
 2. **Servidor local con HTTPS** en la misma red del almacén (el certificado autofirmado obliga a aceptar excepciones y algunos navegadores no la dejan instalar).
-3. **Empaquetarla como APK** con [Capacitor](https://capacitorjs.com/): la app es HTML/CSS/JS puro, así que se envuelve sin cambios y queda 100% local sin depender de ningún dominio.
+3. **APK** con [Capacitor](https://capacitorjs.com/): la app es HTML/CSS/JS puro, así que se envuelve sin cambios y queda 100% local sin depender de ningún dominio.
 
 > Los datos **no viajan** al servidor que aloja los archivos: son archivos estáticos. El conteo vive en el navegador del teléfono.
 
