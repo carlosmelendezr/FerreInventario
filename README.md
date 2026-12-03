@@ -51,6 +51,8 @@ Todo se guarda **en el dispositivo** (IndexedDB). No hay servidor, no hay login,
 
 La app descarga el catálogo publicado en el mismo sitio: **Ajustes → Catálogo de productos → Cargar del repositorio**.
 
+![Ajustes: catálogo del repositorio](docs/ajustes.png)
+
 Para actualizarlo basta reemplazar el archivo y hacer `push`:
 
 ```
