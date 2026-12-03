@@ -194,9 +194,11 @@ function renderCountList() {
     container.innerHTML = `
       <div class="empty">
         <strong>El catálogo está vacío</strong>
-        Importa los productos desde Odoo en <b>Ajustes → Importar catálogo</b>.
+        Puedes descargarlo del repositorio o cargar un CSV desde el teléfono.
         <br><br>
-        <button class="btn soft" data-goto="settings">Ir a Ajustes</button>
+        <button class="btn primary" data-repo-import>Descargar del repositorio</button>
+        <br><br>
+        <button class="btn ghost" data-goto="settings">Ir a Ajustes</button>
       </div>`;
     return;
   }
@@ -304,6 +306,8 @@ function renderSettings() {
 
   $('#optBlind').checked = !!state.settings.blind;
   $('#optLocation').value = state.settings.defaultLocation || '';
+
+  renderRepoList();
 }
 
 async function updateStorageInfo() {
@@ -540,6 +544,86 @@ async function handleFile(file) {
   }
 }
 
+/* ---------------- catálogo publicado en el repositorio ---------------- */
+
+const CATALOG_DIR = 'data/';
+let repoCatalogs = null;
+
+/** Lee data/catalogos.json; si no existe, usa data/catalogo.csv. */
+async function loadRepoCatalogs(force = false) {
+  if (repoCatalogs && !force) return repoCatalogs;
+  try {
+    const res = await fetch(CATALOG_DIR + 'catalogos.json', { cache: 'no-cache' });
+    const json = res.ok ? await res.json() : null;
+    repoCatalogs = core.normalizeCatalogList(json);
+  } catch {
+    repoCatalogs = core.normalizeCatalogList(null);
+  }
+  return repoCatalogs;
+}
+
+/** Usa el primer catálogo publicado (botón principal de Ajustes y del inicio). */
+async function importFirstRepoCatalog() {
+  const list = await loadRepoCatalogs();
+  const first = list[0] || { archivo: 'catalogo.csv', nombre: '' };
+  return importFromRepo(first.archivo, first.nombre);
+}
+
+async function importFromRepo(archivo, nombre) {
+  const file = archivo || 'catalogo.csv';
+
+  if (!navigator.onLine) {
+    toast('Sin conexión: el catálogo del repositorio no se puede descargar ahora', 4200);
+    return;
+  }
+
+  toast('Descargando ' + file + '…', 1600);
+
+  try {
+    const res = await fetch(CATALOG_DIR + file, { cache: 'no-cache' });
+    if (!res.ok) {
+      throw new Error(
+        res.status === 404
+          ? `no existe ${CATALOG_DIR}${file} en el repositorio`
+          : 'el servidor respondió ' + res.status
+      );
+    }
+    const text = await res.text();
+    if (!text.trim()) throw new Error('el archivo está vacío');
+    await importText(text, nombre || file);
+  } catch (err) {
+    toast('No se pudo cargar el catálogo: ' + err.message, 5200);
+  }
+}
+
+async function renderRepoList() {
+  const container = $('#repoList');
+  if (!container) return;
+
+  const list = await loadRepoCatalogs();
+  const hint = $('#repoHint');
+
+  if (list.length <= 1) {
+    container.innerHTML = '';
+    if (hint) hint.innerHTML = `Archivo <code>${esc(CATALOG_DIR + (list[0] || { archivo: 'catalogo.csv' }).archivo)}</code> del repositorio.`;
+    return;
+  }
+
+  if (hint) hint.textContent = 'Catálogos publicados en el repositorio:';
+  container.innerHTML = list
+    .map(
+      (item) => `
+      <button class="repo-item" data-repo-file="${esc(item.archivo)}" data-repo-name="${esc(item.nombre)}">
+        <span class="repo-text">
+          <span class="repo-name">${esc(item.nombre)}</span>
+          <span class="repo-desc">${esc(item.descripcion || CATALOG_DIR + item.archivo)}</span>
+        </span>
+        <svg class="repo-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      </button>`
+    )
+    .join('');
+}
+
 /* ---------------- exportación ---------------- */
 
 function buildSheets() {
@@ -737,6 +821,9 @@ function bindEvents() {
   document.addEventListener('click', (e) => {
     const goto = e.target.closest('[data-goto]');
     if (goto) setView(goto.dataset.goto);
+
+    const repo = e.target.closest('[data-repo-import]');
+    if (repo) importFirstRepoCatalog();
   });
 
   /* búsqueda principal */
@@ -891,6 +978,14 @@ function bindEvents() {
     const file = e.target.files && e.target.files[0];
     await handleFile(file);
     e.target.value = '';
+  });
+
+  $('#btnRepoImport').addEventListener('click', () => importFirstRepoCatalog());
+
+  $('#repoList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-repo-file]');
+    if (!btn) return;
+    importFromRepo(btn.dataset.repoFile, btn.dataset.repoName);
   });
 
   $('#btnPasteImport').addEventListener('click', async () => {

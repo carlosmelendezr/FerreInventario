@@ -264,6 +264,34 @@ export function rowsToProducts(rows) {
   return { products, skipped, headers: rawHeaders };
 }
 
+/** Catálogo por defecto cuando el repositorio no publica data/catalogos.json */
+export const DEFAULT_REPO_CATALOG = [{ nombre: 'Catálogo del repositorio', archivo: 'catalogo.csv', descripcion: '' }];
+
+/**
+ * Normaliza la lista publicada en data/catalogos.json.
+ * Acepta tanto un arreglo como { catalogos: [...] }.
+ * Descarta rutas absolutas y saltos de directorio por seguridad.
+ */
+export function normalizeCatalogList(json, fallback = DEFAULT_REPO_CATALOG) {
+  const raw = Array.isArray(json) ? json : json && Array.isArray(json.catalogos) ? json.catalogos : null;
+  if (!raw) return fallback.slice();
+
+  const clean = raw
+    .filter((item) => item && typeof item.archivo === 'string')
+    .map((item) => {
+      const archivo = item.archivo.trim().replace(/^\/+/, '');
+      if (!archivo || archivo.includes('..') || /^[a-z]+:/i.test(archivo)) return null;
+      return {
+        nombre: String(item.nombre || archivo).trim() || archivo,
+        archivo,
+        descripcion: String(item.descripcion || '').trim(),
+      };
+    })
+    .filter(Boolean);
+
+  return clean.length ? clean : fallback.slice();
+}
+
 export function makeProduct(input = {}) {
   const ts = nowISO();
   return {

@@ -128,8 +128,18 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">Importar catálogo de Odoo</h2>
-        <p class="card-text">Exporte los productos desde Odoo como CSV y cárguelo aquí. Se reconocen columnas como <em>Referencia interna</em>, <em>Código de barras</em>, <em>Nombre</em>, <em>UdM</em>, <em>Categoría</em> y <em>Cantidad a mano</em>.</p>
+        <h2 class="card-title">Catálogo de productos</h2>
+        <p class="card-text">La vía más rápida: el catálogo vive en el propio repositorio y la app lo descarga de ahí. Actualizarlo es reemplazar <code>data/catalogo.csv</code> y hacer <em>push</em>.</p>
+
+        <button id="btnRepoImport" class="btn primary full big">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          Cargar del repositorio
+        </button>
+        <p class="hint" id="repoHint">Busca <code>data/catalogos.json</code> o, si no existe, <code>data/catalogo.csv</code>.</p>
+        <div id="repoList" class="repo-list"></div>
+
+        <div class="divider"><span>o desde el teléfono</span></div>
+
         <label class="file-btn">
           <input id="fileImport" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
           <span>Elegir archivo CSV</span>
@@ -169,7 +179,7 @@
         <button id="btnWipe" class="btn danger full">Borrar todos los datos</button>
       </div>
 
-      <p class="version">Inventario Ferrelink · v1.0 · funciona sin conexión</p>
+      <p class="version">Inventario Ferrelink · v1.1 · funciona sin conexión</p>
     </section>
 
   </main>

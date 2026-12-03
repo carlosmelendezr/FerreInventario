@@ -236,6 +236,25 @@ async function main() {
     uploadThroughput: -1,
   });
 
+  console.log('\n10) Catálogo publicado en el repositorio');
+  await cdp.send('Page.navigate', { url: URL_APP });
+  await cdp.waitFor('document.readyState === "complete"');
+  await cdp.waitFor('!document.querySelector("#sessionLabel").textContent.includes("Cargando")');
+  await cdp.eval(`(() => {
+    document.querySelector('[data-view="settings"]').click();
+    document.querySelector('#btnRepoImport').click();
+    return true;
+  })()`);
+  await cdp.waitFor('document.querySelector("#toast").textContent.includes("productos")', { label: 'importación desde el repositorio' });
+  const repoToast = await cdp.eval('document.querySelector("#toast").textContent');
+  ok('descarga y aplica data/catalogo.csv', /20 productos/.test(repoToast), repoToast);
+  ok('no duplica productos', /0 nuevos/.test(repoToast), repoToast);
+  ok('no pierde los conteos', /2\s*de 20/.test((await cdp.eval('document.querySelector("#statsRow").textContent')).replace(/\s+/g, ' ')));
+  await cdp.shot('09-repositorio.png');
+
+  const manifestOk = await cdp.eval(`fetch('data/catalogos.json').then((r) => r.ok && r.headers.get('content-type').includes('json')).catch(() => false)`);
+  ok('data/catalogos.json se sirve como JSON', manifestOk === true);
+
   if (cdp.logs.length) {
     console.log('\nMensajes de consola:');
     for (const line of cdp.logs) console.log('  ' + line);

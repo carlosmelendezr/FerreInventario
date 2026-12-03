@@ -26,6 +26,7 @@ Todo se guarda **en el dispositivo** (IndexedDB). No hay servidor, no hay login,
 | El conteo se pierde si se cierra el navegador | Cada cantidad se guarda al instante en IndexedDB |
 | Hay que entregar el resultado en Excel | Genera `.xlsx` en el propio teléfono, sin librerías externas ni internet |
 | Varios inventarios a la vez | Sesiones de conteo independientes |
+| El catálogo cambia y hay que actualizarlo | Se sube el CSV al repositorio y la app lo descarga con un toque |
 
 ## 2. Flujo de trabajo
 
@@ -44,9 +45,34 @@ Todo se guarda **en el dispositivo** (IndexedDB). No hay servidor, no hay login,
 - **Sesiones**: cada sesión tiene sus propios conteos. Sirve para comparar dos conteos del mismo almacén o separar sucursales.
 - **Borrar un conteo**: dentro de la hoja de cantidad, botón *Borrar*.
 
-## 3. Cargar el catálogo desde Odoo
+## 3. Cargar el catálogo
 
-### Opción A — Exportar desde la interfaz (la más simple)
+### Opción A — Desde el propio repositorio (la más cómoda)
+
+La app descarga el catálogo publicado en el mismo sitio: **Ajustes → Catálogo de productos → Cargar del repositorio**.
+
+Para actualizarlo basta reemplazar el archivo y hacer `push`:
+
+```
+data/catalogo.csv      ← tu exportación de Odoo (o cualquier CSV con encabezados)
+data/catalogos.json    ← opcional: lista de catálogos disponibles
+```
+
+- Sin `data/catalogos.json`, el botón descarga `data/catalogo.csv`.
+- Con el JSON, la app muestra un botón por catálogo (útil para varias sucursales o líneas de producto):
+
+```json
+[
+  { "nombre": "Ferretería Centro", "archivo": "catalogo.csv", "descripcion": "Sucursal centro" },
+  { "nombre": "Eléctrico", "archivo": "electrico.csv", "descripcion": "Solo materiales eléctricos" }
+]
+```
+
+El service worker sirve `data/` **siempre desde la red** cuando hay conexión, así que un `push` se ve al instante en el teléfono; sin conexión usa la última copia descargada.
+
+> Reemplaza el `data/catalogo.csv` de ejemplo por tu catálogo real: ahora mismo contiene 20 productos de prueba.
+
+### Opción B — Exportar desde Odoo y subirlo desde el teléfono
 
 1. En Odoo: **Inventario → Productos → Productos**.
 2. Seleccionar los productos (o todos) → **Acción → Exportar**.
@@ -62,13 +88,13 @@ Todo se guarda **en el dispositivo** (IndexedDB). No hay servidor, no hay login,
    | `Cantidad a mano` (`qty_available`) | Stock teórico para calcular diferencias |
 
 4. Formato **CSV** (con coma o punto y coma, da igual: se detecta solo).
-5. En la app: **Ajustes → Importar catálogo → Elegir archivo CSV**.
+5. En la app: **Ajustes → Catálogo de productos → Elegir archivo CSV**.
 
 También puedes **copiar las celdas desde Excel y pegarlas** en el desplegable *"o pegar texto"*: se detecta el tabulador.
 
-> Al reimportar, los productos se **actualizan** (por referencia, código de barras o nombre) sin perder los conteos ya hechos. Los productos nuevos se agregan.
+> Al reimportar, los productos se **actualizan** (por referencia, código de barras o nombre) sin perder los conteos ya hechos. Los productos nuevos se agregan y los que desaparecen del CSV **no** se borran de la app.
 
-### Opción B — API de Odoo
+### Opción C — API de Odoo
 
 No está implementada para no pedir credenciales ni depender de la red. Si más adelante quieres que la app descargue el catálogo directamente (`search_read` sobre `product.product`), el punto de conexión está aislado en `js/app.js` → función `importText`.
 
@@ -139,6 +165,8 @@ js/core.js              lógica pura: CSV, búsqueda, resumen, hojas de Excel
 js/xlsx.js              escritor .xlsx propio (ZIP + OOXML, sin dependencias)
 js/db.js                IndexedDB
 js/app.js               interfaz y eventos
+data/catalogo.csv       catálogo que descarga la app (reemplázalo por el tuyo)
+data/catalogos.json     lista opcional de catálogos publicados
 icons/                  iconos 192, 512 y apple-touch
 sample/                 catálogo de ejemplo para probar
 tools/serve.js          servidor estático local
@@ -154,7 +182,7 @@ Sin `npm install`, sin build, sin CDN: los archivos se sirven tal cual.
 node tests/test-core.js
 ```
 
-Verifica el parser de CSV, la búsqueda, el cálculo de diferencias, la generación de las hojas y la validez del ZIP/XLSX generado.
+Verifica el parser de CSV, la búsqueda, el cálculo de diferencias, la generación de las hojas, la lista de catálogos publicados y la validez del ZIP/XLSX generado.
 
 Para la prueba de navegador (requiere Chrome con `--remote-debugging-port=9222` y el servidor local arriba):
 
@@ -162,7 +190,7 @@ Para la prueba de navegador (requiere Chrome con `--remote-debugging-port=9222` 
 node tools/e2e.js http://127.0.0.1:8137/
 ```
 
-Importa el catálogo, cuenta dos productos, recarga para comprobar la persistencia, descarga el Excel y guarda capturas en `tmp/e2e/`.
+Importa el catálogo, cuenta dos productos, recarga para comprobar la persistencia, abre la app sin conexión, descarga el Excel y vuelve a importar desde `data/catalogo.csv`. Guarda capturas en `tmp/e2e/`. Son 17 comprobaciones.
 
 ## 10. Límites conocidos
 

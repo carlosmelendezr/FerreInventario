@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   parseNumber, detectDelimiter, parseDelimited, rowsToProducts, searchProducts,
   summarize, countKey, makeProduct, buildExportSheets, toCSV, formatNumber,
+  normalizeCatalogList,
 } from '../js/core.js';
 import { writeWorkbook } from '../js/xlsx.js';
 
@@ -87,6 +88,14 @@ check('solo 1 diferencia', sheets[2].rows.length, 2);
 check('sin código', sheets[3].rows.length, 11);
 check('catálogo completo', sheets[4].rows.length, 21);
 check('celda numérica es number', typeof sheets[1].rows[1][5], 'number');
+
+console.log('\n== lista de catálogos del repositorio ==');
+check('sin JSON usa el catálogo por defecto', normalizeCatalogList(null).map((c) => c.archivo), ['catalogo.csv']);
+check('arreglo válido', normalizeCatalogList([{ nombre: 'Central', archivo: 'central.csv' }, { archivo: 'sucursal.csv' }]).map((c) => c.nombre), ['Central', 'sucursal.csv']);
+check('forma { catalogos }', normalizeCatalogList({ catalogos: [{ nombre: 'X', archivo: 'x.csv', descripcion: 'd' }] })[0].descripcion, 'd');
+check('arreglo vacío cae al respaldo', normalizeCatalogList([]).length, 1);
+check('descarta rutas inseguras', normalizeCatalogList([{ archivo: '../../etc/passwd' }, { archivo: 'https://x/y.csv' }]).map((c) => c.archivo), ['catalogo.csv']);
+check('quita barra inicial', normalizeCatalogList([{ archivo: '/catalogo.csv' }])[0].archivo, 'catalogo.csv');
 
 console.log('\n== CSV de salida ==');
 const out = toCSV([['a', 'b;c'], ['1', 'd"e']]);

@@ -1,6 +1,6 @@
 /* Service worker: la app queda disponible sin conexión. */
 
-const CACHE = 'ferrelink-inv-v1';
+const CACHE = 'ferrelink-inv-v2';
 
 const ASSETS = [
   './',
@@ -51,6 +51,28 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('./index.html', { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Catálogo del repositorio: siempre red (para traer el CSV recién publicado),
+  // con la copia en caché como respaldo si no hay conexión.
+  if (url.pathname.includes('/data/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.match(req, { ignoreSearch: true }).then((cached) => {
+            if (cached) return cached;
+            return new Response('', { status: 504, statusText: 'Sin conexión' });
+          })
+        )
     );
     return;
   }
