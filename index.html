@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Inventario Ferrelink</title>
+  <meta name="description" content="Inventario local de productos de Odoo sin código de barras, con exportación a Excel.">
+  <meta name="theme-color" content="#1f5c4a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Inventario">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Diagnóstico: deja el último error en <html data-error> para poder inspeccionarlo.
+    window.addEventListener('error', (e) => {
+      document.documentElement.setAttribute('data-error', (e.message || 'error') + ' @ ' + (e.filename || '') + ':' + (e.lineno || ''));
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e.reason;
+      document.documentElement.setAttribute('data-error', 'promise: ' + ((r && (r.stack || r.message)) || r));
+    });
+  </script>
+</head>
+<body>
+
+<div id="app">
+
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">F</span>
+        <div class="brand-text">
+          <h1>Inventario</h1>
+          <p id="sessionLabel" class="session-label">Cargando…</p>
+        </div>
+      </div>
+      <button id="btnStorage" class="icon-btn" title="Proteger almacenamiento local" aria-label="Proteger almacenamiento local">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+      </button>
+    </div>
+    <div class="progress" aria-hidden="true"><div id="progressBar" class="progress-fill"></div></div>
+    <div id="statsRow" class="stats-row"></div>
+  </header>
+
+  <main id="main">
+
+    <!-- ============ CONTAR ============ -->
+    <section id="view-count" class="view is-active">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Nombre, referencia o código de barras" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button id="btnClearSearch" class="clear-btn" hidden aria-label="Limpiar">✕</button>
+      </div>
+
+      <div class="scan-row">
+        <button id="btnScan" class="btn soft full">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M3 12h18"/></svg>
+          Escanear código
+        </button>
+      </div>
+
+      <div class="chips wrap" id="countChips">
+        <button class="chip is-active" data-count-filter="all">Todos <span class="chip-n" id="chipAll"></span></button>
+        <button class="chip" data-count-filter="pending">Sin contar <span class="chip-n" id="chipPending"></span></button>
+        <button class="chip" data-count-filter="counted">Contados <span class="chip-n" id="chipCounted"></span></button>
+        <button class="chip" data-count-filter="nobarcode">Sin código <span class="chip-n" id="chipNoBarcode"></span></button>
+      </div>
+
+      <div id="results" class="list" aria-live="polite"></div>
+    </section>
+
+    <!-- ============ PRODUCTOS ============ -->
+    <section id="view-products" class="view">
+      <div class="chips wrap" id="productChips">
+        <button class="chip is-active" data-product-filter="all">Todos</button>
+        <button class="chip" data-product-filter="pending">Sin contar</button>
+        <button class="chip" data-product-filter="counted">Contados</button>
+        <button class="chip" data-product-filter="diff">Diferencias</button>
+        <button class="chip" data-product-filter="nobarcode">Sin código</button>
+      </div>
+      <div class="search-wrap compact">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="searchProducts" type="search" placeholder="Filtrar la lista" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="productList" class="list"></div>
+      <button id="btnAddProduct" class="fab" aria-label="Agregar producto">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </section>
+
+    <!-- ============ EXPORTAR ============ -->
+    <section id="view-export" class="view">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="card">
+        <h2 class="card-title">Exportar</h2>
+        <p class="card-text">El archivo se genera en el dispositivo, sin internet. Incluye 5 hojas: Resumen, Conteo, Diferencias, Sin código y Catálogo.</p>
+        <button id="btnExportXlsx" class="btn primary full big">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+          Descargar Excel (.xlsx)
+        </button>
+        <button id="btnExportCsv" class="btn soft full">Descargar CSV (respaldo)</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Reimportar a Odoo</h2>
+        <p class="card-text">La hoja <strong>Conteo</strong> sirve para el ajuste de inventario en Odoo: columnas <em>Código</em>, <em>Ubicación</em> y <em>Contado</em>. Revise las diferencias antes de aplicar nada en el sistema.</p>
+      </div>
+    </section>
+
+    <!-- ============ AJUSTES ============ -->
+    <section id="view-settings" class="view">
+
+      <div class="card">
+        <h2 class="card-title">Sesión de conteo</h2>
+        <p class="card-text" id="sessionInfo">—</p>
+        <div class="row">
+          <button id="btnNewSession" class="btn soft">Nueva sesión</button>
+          <button id="btnRenameSession" class="btn ghost">Renombrar</button>
+        </div>
+        <label class="field">
+          <span>Cambiar de sesión</span>
+          <select id="sessionSelect"></select>
+        </label>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Importar catálogo de Odoo</h2>
+        <p class="card-text">Exporte los productos desde Odoo como CSV y cárguelo aquí. Se reconocen columnas como <em>Referencia interna</em>, <em>Código de barras</em>, <em>Nombre</em>, <em>UdM</em>, <em>Categoría</em> y <em>Cantidad a mano</em>.</p>
+        <label class="file-btn">
+          <input id="fileImport" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <span>Elegir archivo CSV</span>
+        </label>
+        <details class="paste-details">
+          <summary>o pegar texto / pegar desde Excel</summary>
+          <textarea id="pasteArea" rows="6" placeholder="Pega aquí las celdas copiadas de Excel u Odoo (con encabezados)…"></textarea>
+          <button id="btnPasteImport" class="btn soft full">Importar texto pegado</button>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Preferencias</h2>
+        <label class="switch-row">
+          <span>
+            <strong>Conteo a ciegas</strong>
+            <small>Oculta el stock teórico mientras se cuenta</small>
+          </span>
+          <input id="optBlind" type="checkbox" class="switch">
+        </label>
+        <label class="field">
+          <span>Ubicación por defecto</span>
+          <input id="optLocation" type="text" placeholder="Ej. A-01">
+        </label>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Datos</h2>
+        <p class="card-text" id="storageInfo">—</p>
+        <div class="row">
+          <button id="btnBackup" class="btn ghost">Respaldo JSON</button>
+          <label class="btn ghost file-label">
+            <input id="fileRestore" type="file" accept=".json,application/json" hidden>
+            Restaurar
+          </label>
+        </div>
+        <button id="btnWipe" class="btn danger full">Borrar todos los datos</button>
+      </div>
+
+      <p class="version">Inventario Ferrelink · v1.0 · funciona sin conexión</p>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button class="tab is-active" data-view="count">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg>
+      <span>Contar</span>
+    </button>
+    <button class="tab" data-view="products">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 12h16M4 16h16"/></svg>
+      <span>Productos</span>
+    </button>
+    <button class="tab" data-view="export">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M4 18h16"/></svg>
+      <span>Exportar</span>
+    </button>
+    <button class="tab" data-view="settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- ============ HOJA: CONTAR PRODUCTO ============ -->
+<div id="sheetBackdrop" class="backdrop" hidden></div>
+
+<div id="countSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="csName">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="sheet-head-text">
+        <h2 id="csName">Producto</h2>
+        <p id="csMeta" class="muted"></p>
+      </div>
+      <button class="icon-btn" data-close-sheet="countSheet" aria-label="Cerrar">✕</button>
+    </div>
+
+    <p id="csTheoretical" class="theoretical"></p>
+
+    <label class="field">
+      <span>Cantidad contada</span>
+      <div class="qty-row">
+        <button type="button" class="step" data-step="-1" aria-label="Restar uno">−</button>
+        <input id="csQty" type="number" inputmode="decimal" step="any" autocomplete="off">
+        <button type="button" class="step" data-step="1" aria-label="Sumar uno">+</button>
+      </div>
+    </label>
+
+    <div class="quick-row">
+      <button type="button" data-add="1">+1</button>
+      <button type="button" data-add="5">+5</button>
+      <button type="button" data-add="10">+10</button>
+      <button type="button" data-add="-1">−1</button>
+    </div>
+
+    <label class="field"><span>Ubicación</span><input id="csLocation" type="text" placeholder="Ej. A-01" autocomplete="off"></label>
+    <label class="field"><span>Nota</span><input id="csNote" type="text" placeholder="Opcional" autocomplete="off"></label>
+
+    <div class="sheet-actions">
+      <button id="csDelete" class="btn ghost">Borrar</button>
+      <button id="csSave" class="btn primary">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HOJA: EDITAR PRODUCTO ============ -->
+<div id="productSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="psTitle">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="sheet-head-text"><h2 id="psTitle">Producto</h2><p class="muted">Datos del catálogo</p></div>
+      <button class="icon-btn" data-close-sheet="productSheet" aria-label="Cerrar">✕</button>
+    </div>
+
+    <label class="field"><span>Nombre *</span><input id="psName" type="text" autocomplete="off"></label>
+    <div class="field-pair">
+      <label class="field"><span>Referencia</span><input id="psCode" type="text" autocomplete="off"></label>
+      <label class="field"><span>Código de barras</span><input id="psBarcode" type="text" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="field-pair">
+      <label class="field"><span>UdM</span><input id="psUom" type="text" autocomplete="off"></label>
+      <label class="field"><span>Stock teórico</span><input id="psTheoretical" type="number" inputmode="decimal" step="any"></label>
+    </div>
+    <div class="field-pair">
+      <label class="field"><span>Categoría</span><input id="psCategory" type="text" autocomplete="off"></label>
+      <label class="field"><span>Ubicación</span><input id="psLocation" type="text" autocomplete="off"></label>
+    </div>
+
+    <div class="sheet-actions">
+      <button id="psDelete" class="btn danger">Eliminar</button>
+      <button id="psSave" class="btn primary">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ ESCÁNER ============ -->
+<div id="scanner" class="scanner" hidden>
+  <video id="scanVideo" playsinline muted></video>
+  <div class="scanner-frame"></div>
+  <p class="scanner-hint">Apunte al código de barras</p>
+  <button id="btnCloseScan" class="btn light">Cerrar</button>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "ferrelink-inventario",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA offline para inventario físico de productos de Odoo sin código de barras, con exportación a Excel.",
+  "scripts": {
+    "test": "node tests/test-core.js",
+    "serve": "node tools/serve.js"
+  }
+}

@@ -1,0 +1,163 @@
+# Inventario Ferrelink
+
+PWA (aplicación web instalable) para hacer **conteo físico de inventario** de los productos de Odoo, incluidos los que **no tienen código de barras**, buscándolos por nombre o referencia interna.
+
+Todo se guarda **en el dispositivo** (IndexedDB). No hay servidor, no hay login, no sale ningún dato a internet. El resultado se exporta a un **Excel .xlsx** real con cinco hojas.
+
+| Contar | Registrar cantidad |
+|---|---|
+| ![Pantalla de conteo](docs/contar.png) | ![Hoja de cantidad](docs/conteo.png) |
+
+| Revisar productos | Exportar |
+|---|---|
+| ![Lista de productos](docs/productos.png) | ![Exportación](docs/exportar.png) |
+
+
+---
+
+## 1. Qué resuelve
+
+| Problema | Solución en la app |
+|---|---|
+| El producto no tiene código de barras | Búsqueda por nombre, referencia interna o código; pestaña **Sin código** para atacarlos aparte |
+| La señal del almacén es mala | Funciona sin conexión después de la primera carga |
+| El conteo se pierde si se cierra el navegador | Cada cantidad se guarda al instante en IndexedDB |
+| Hay que entregar el resultado en Excel | Genera `.xlsx` en el propio teléfono, sin librerías externas ni internet |
+| Varios inventarios a la vez | Sesiones de conteo independientes |
+
+## 2. Flujo de trabajo
+
+```
+1. Ajustes → Importar catálogo   (CSV exportado de Odoo)
+2. Contar → buscar / escanear → escribir cantidad → Guardar
+3. Productos → revisar diferencias, corregir, agregar productos sueltos
+4. Exportar → Descargar Excel (.xlsx)
+5. (Opcional) Ajuste de inventario en Odoo con la hoja "Conteo"
+```
+
+### Detalles que conviene conocer
+
+- **Conteo a ciegas** (Ajustes → Preferencias): oculta el stock teórico para que el operador no se deje influir.
+- **Ubicación por defecto**: si todo el conteo es en el mismo pasillo, se rellena sola.
+- **Sesiones**: cada sesión tiene sus propios conteos. Sirve para comparar dos conteos del mismo almacén o separar sucursales.
+- **Borrar un conteo**: dentro de la hoja de cantidad, botón *Borrar*.
+
+## 3. Cargar el catálogo desde Odoo
+
+### Opción A — Exportar desde la interfaz (la más simple)
+
+1. En Odoo: **Inventario → Productos → Productos**.
+2. Seleccionar los productos (o todos) → **Acción → Exportar**.
+3. Añadir estas columnas (el orden no importa, los nombres tampoco: se reconocen alias):
+
+   | Campo de Odoo | Para qué sirve |
+   |---|---|
+   | `Referencia interna` (`default_code`) | Búsqueda y coincidencia principal |
+   | `Código de barras` (`barcode`) | Escaneo y hoja "Sin código" |
+   | `Nombre` (`name`) | Búsqueda por texto |
+   | `UdM` / `Unidad de medida` | Se muestra junto a la cantidad |
+   | `Categoría del producto` | Filtro visual y hoja de catálogo |
+   | `Cantidad a mano` (`qty_available`) | Stock teórico para calcular diferencias |
+
+4. Formato **CSV** (con coma o punto y coma, da igual: se detecta solo).
+5. En la app: **Ajustes → Importar catálogo → Elegir archivo CSV**.
+
+También puedes **copiar las celdas desde Excel y pegarlas** en el desplegable *"o pegar texto"*: se detecta el tabulador.
+
+> Al reimportar, los productos se **actualizan** (por referencia, código de barras o nombre) sin perder los conteos ya hechos. Los productos nuevos se agregan.
+
+### Opción B — API de Odoo
+
+No está implementada para no pedir credenciales ni depender de la red. Si más adelante quieres que la app descargue el catálogo directamente (`search_read` sobre `product.product`), el punto de conexión está aislado en `js/app.js` → función `importText`.
+
+## 4. Qué contiene el Excel
+
+| Hoja | Contenido |
+|---|---|
+| **Resumen** | Sesión, fecha, avance, diferencias netas, productos sin código |
+| **Conteo** | Solo lo contado: código, código de barras, producto, UdM, ubicación, contado, teórico, diferencia, nota, fecha |
+| **Diferencias** | Lo mismo, filtrado y ordenado por magnitud de la diferencia |
+| **Sin código** | Todos los productos sin código de barras y si ya se contaron |
+| **Catálogo** | El catálogo completo tal como está en la app |
+
+Las cantidades son celdas **numéricas** (no texto), con encabezado fijo y formato listo para filtrar.
+
+### Llevarlo a Odoo
+
+La hoja **Conteo** tiene las tres columnas que necesita un ajuste de inventario: producto/referencia, ubicación y cantidad contada. En Odoo:
+
+1. **Inventario → Operaciones → Ajustes de inventario**.
+2. Importar el archivo (o cargar las líneas a mano) usando *Cantidad contada*.
+3. **Validar** el ajuste.
+
+⚠️ El ajuste mueve stock real. Prueba primero con 2–3 líneas en una base de pruebas y revisa las diferencias antes de aplicar todo. La app **no** escribe en Odoo: solo prepara el archivo.
+
+## 5. Probarla en la computadora
+
+Requiere Node.js (para el servidor estático) o cualquier servidor de archivos:
+
+```bash
+node tools/serve.js 8137
+```
+
+Abrir <http://127.0.0.1:8137>. En Chrome/Edge aparece el botón de instalar en la barra de direcciones.
+
+## 6. Instalarla en el teléfono (Android)
+
+Una PWA necesita un origen **HTTPS** para instalarse y para que el service worker funcione. Las tres vías habituales:
+
+1. **Alojarla gratis** (Netlify Drop, Vercel, Cloudflare Pages, GitHub Pages): se sube la carpeta tal cual, sin compilar. Se abre la URL en Chrome Android → menú → **Instalar aplicación**. A partir de ahí funciona sin internet; los datos siguen en el teléfono.
+2. **Servidor local con HTTPS** en la misma red del almacén (el certificado autofirmado obliga a aceptar excepciones y algunos navegadores no la dejan instalar).
+3. **Empaquetarla como APK** con [Capacitor](https://capacitorjs.com/): la app es HTML/CSS/JS puro, así que se envuelve sin cambios y queda 100% local sin depender de ningún dominio.
+
+> Los datos **no viajan** al servidor que aloja los archivos: son archivos estáticos. El conteo vive en el navegador del teléfono.
+
+## 7. Respaldos
+
+- **Ajustes → Datos → Respaldo JSON**: descarga todo (productos, sesiones y conteos) en un archivo.
+- **Restaurar**: reemplaza los datos del dispositivo por los del respaldo.
+- El Excel también sirve de respaldo legible.
+
+## 8. Estructura
+
+```
+index.html              interfaz (una sola página, vistas por secciones)
+styles.css              estilos móvil primero, con modo oscuro
+manifest.webmanifest    metadatos de instalación
+sw.js                   service worker (caché sin conexión)
+js/core.js              lógica pura: CSV, búsqueda, resumen, hojas de Excel
+js/xlsx.js              escritor .xlsx propio (ZIP + OOXML, sin dependencias)
+js/db.js                IndexedDB
+js/app.js               interfaz y eventos
+icons/                  iconos 192, 512 y apple-touch
+sample/                 catálogo de ejemplo para probar
+tools/serve.js          servidor estático local
+tools/e2e.js            prueba de extremo a extremo vía DevTools Protocol
+tests/test-core.js      pruebas de la lógica
+```
+
+Sin `npm install`, sin build, sin CDN: los archivos se sirven tal cual.
+
+## 9. Pruebas
+
+```bash
+node tests/test-core.js
+```
+
+Verifica el parser de CSV, la búsqueda, el cálculo de diferencias, la generación de las hojas y la validez del ZIP/XLSX generado.
+
+Para la prueba de navegador (requiere Chrome con `--remote-debugging-port=9222` y el servidor local arriba):
+
+```bash
+node tools/e2e.js http://127.0.0.1:8137/
+```
+
+Importa el catálogo, cuenta dos productos, recarga para comprobar la persistencia, descarga el Excel y guarda capturas en `tmp/e2e/`.
+
+## 10. Límites conocidos
+
+- **Sin conexión con Odoo**: el catálogo y el ajuste son manuales (CSV de ida y vuelta).
+- **Un conteo por producto y sesión**: si el mismo producto está en dos ubicaciones y se quiere desglosar, hay que usar una sesión por ubicación.
+- **Escaneo**: usa `BarcodeDetector` (Chrome/Edge Android). En navegadores sin esa API el botón avisa y queda la búsqueda por texto.
+- **Cámara**: requiere HTTPS o `localhost`.
+- **IndexedDB** puede borrarse si el usuario limpia los datos del sitio; conviene marcar el almacenamiento como persistente (lo pide el botón superior) y bajar respaldos.
