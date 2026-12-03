@@ -53,6 +53,11 @@ export function parseNumber(value, fallback = 0) {
     // "1,234" con 3 decimales es ambiguo: se asume decimal si no son 3 dígitos
     const parts = s.split(',');
     s = parts.length === 2 && parts[1].length === 3 ? s.replace(',', '') : s.replace(',', '.');
+  } else if (hasDot) {
+    // Mismo criterio al revés: "1.150" en formato es-VE son mil ciento cincuenta,
+    // no 1,15. Solo aplica con 3 dígitos exactos y parte entera de 1 a 3.
+    const m = s.match(/^(-?)(\d{1,3})\.(\d{3})$/);
+    if (m && m[2] !== '0') s = m[1] + m[2] + m[3];
   }
 
   const n = Number(s.replace(/[^0-9.\-+]/g, ''));
@@ -174,10 +179,12 @@ export const FIELD_ALIASES = {
     'descripcion del producto', 'product name', 'nombre producto', 'detalle',
   ],
   uom: ['uom', 'udm', 'unidad', 'unidad de medida', 'uom id', 'unidad medida', 'medida'],
-  category: ['categ', 'categoria', 'categoria id', 'category', 'familia', 'rubro'],
+  category: ['categ', 'categoria', 'categoria id', 'category', 'familia', 'rubro', 'categoria del producto', 'categoria de producto'],
   theoretical: [
-    'qty available', 'cantidad a mano', 'cantidad disponible', 'cantidad', 'stock',
-    'existencia', 'existencias', 'on hand', 'disponible', 'saldo', 'cantidad en stock',
+    'qty available', 'cantidad a mano', 'cantidad a la mano', 'cantidad en mano',
+    'cantidad a la mano total', 'qty on hand', 'cantidad disponible', 'cantidad',
+    'stock', 'existencia', 'existencias', 'on hand', 'disponible', 'saldo',
+    'cantidad en stock',
   ],
   location: ['ubicacion', 'location', 'almacen', 'deposito', 'estante', 'pasillo'],
   notes: ['notas', 'note', 'observaciones', 'comentario'],

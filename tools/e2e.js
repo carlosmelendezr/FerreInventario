@@ -247,10 +247,43 @@ async function main() {
   })()`);
   await cdp.waitFor('document.querySelector("#toast").textContent.includes("productos")', { label: 'importación desde el repositorio' });
   const repoToast = await cdp.eval('document.querySelector("#toast").textContent');
-  ok('descarga y aplica data/catalogo.csv', /20 productos/.test(repoToast), repoToast);
-  ok('no duplica productos', /0 nuevos/.test(repoToast), repoToast);
-  ok('no pierde los conteos', /2\s*de 20/.test((await cdp.eval('document.querySelector("#statsRow").textContent')).replace(/\s+/g, ' ')));
+
+  // Se calcula lo esperado leyendo el propio CSV publicado, sin números fijos.
+  const { readFileSync } = await import('node:fs');
+  const core = await import('../js/core.js');
+  const repoProducts = core.rowsToProducts(core.parseDelimited(readFileSync('data/catalogo.csv', 'utf8'))).products;
+  const sampleProducts = core.rowsToProducts(core.parseDelimited(csv)).products;
+  const expectedTotal = core.upsertProducts(sampleProducts, repoProducts).products.length;
+
+  ok('descarga y aplica data/catalogo.csv', repoToast.includes(`${repoProducts.length} productos`), repoToast);
+
+  const statsNow = (await cdp.eval('document.querySelector("#statsRow").textContent')).replace(/\s+/g, ' ');
+  ok('total esperado tras importar', new RegExp(`2\\s*de ${expectedTotal}`).test(statsNow), `${statsNow} (esperado 2 de ${expectedTotal})`);
+
+  // Las cantidades teóricas del CSV tienen que llegar a la lista.
+  await cdp.eval(`(() => { document.querySelector('[data-view="count"]').click(); const s = document.querySelector('#search'); s.value = ''; s.dispatchEvent(new Event('input', {bubbles:true})); return true; })()`);
+  await sleep(400);
+  const filas = await cdp.eval(`Array.from(document.querySelectorAll('#results .item')).map((el) => {
+    const code = el.querySelector('.item-sub code');
+    const d = el.querySelector('.item-diff');
+    return [code ? code.textContent.trim() : '', d ? d.textContent.trim() : ''];
+  })`);
+  const repoCodes = new Set(repoProducts.filter((p) => p.code).map((p) => p.code));
+  const sumaTeorica = filas
+    .filter(([code, txt]) => repoCodes.has(code) && txt.startsWith('teórico'))
+    .map(([, txt]) => core.parseNumber(txt.replace('teórico', '')))
+    .reduce((a, b) => a + b, 0);
+  const esperadoConCodigo = repoProducts.filter((p) => p.code).reduce((n, p) => n + p.theoretical, 0);
+  ok('las cantidades teóricas llegan completas', Math.abs(sumaTeorica - esperadoConCodigo) < 0.01, `${sumaTeorica} vs ${esperadoConCodigo}`);
   await cdp.shot('09-repositorio.png');
+
+  // Reimportar el mismo archivo no debe duplicar nada ni tocar los conteos.
+  await cdp.eval(`(() => { document.querySelector('[data-view="settings"]').click(); document.querySelector('#btnRepoImport').click(); return true; })()`);
+  await sleep(1200);
+  const secondToast = await cdp.eval('document.querySelector("#toast").textContent');
+  const statsAgain = (await cdp.eval('document.querySelector("#statsRow").textContent')).replace(/\s+/g, ' ');
+  ok('reimportar no duplica', /(\d+) productos · 0 nuevos · \d+ actualizados/.test(secondToast), secondToast);
+  ok('el total no cambia al reimportar', new RegExp(`2\\s*de ${expectedTotal}`).test(statsAgain), statsAgain);
 
   const manifestOk = await cdp.eval(`fetch('data/catalogos.json').then((r) => r.ok && r.headers.get('content-type').includes('json')).catch(() => false)`);
   ok('data/catalogos.json se sirve como JSON', manifestOk === true);

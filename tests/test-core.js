@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   parseNumber, detectDelimiter, parseDelimited, rowsToProducts, searchProducts,
   summarize, countKey, makeProduct, buildExportSheets, toCSV, formatNumber,
-  normalizeCatalogList,
+  normalizeCatalogList, fieldForHeader,
 } from '../js/core.js';
 import { writeWorkbook } from '../js/xlsx.js';
 
@@ -39,6 +39,11 @@ check('miles anglosajon', parseNumber('1,234.50'), 1234.5);
 check('vacío', parseNumber(''), 0);
 check('basura', parseNumber('n/d', 0), 0);
 check('con unidad', parseNumber('12 uds'), 12);
+check('miles es-VE sin decimales', parseNumber('1.150'), 1150);
+check('miles es-VE de 5 cifras', parseNumber('12.345'), 12345);
+check('decimal corto sigue siendo decimal', parseNumber('1.5'), 1.5);
+check('cero con decimales', parseNumber('0.500'), 0.5);
+check('negativo con miles', parseNumber('-1.150'), -1150);
 
 console.log('\n== importación del CSV de ejemplo ==');
 const csv = readFileSync(join(root, 'sample', 'catalogo-ejemplo.csv'), 'utf8');
@@ -88,6 +93,21 @@ check('solo 1 diferencia', sheets[2].rows.length, 2);
 check('sin código', sheets[3].rows.length, 11);
 check('catálogo completo', sheets[4].rows.length, 21);
 check('celda numérica es number', typeof sheets[1].rows[1][5], 'number');
+
+console.log('\n== encabezados reales de Odoo ==');
+check('Cantidad a la mano', fieldForHeader('Cantidad a la mano'), 'theoretical');
+check('Cantidad a mano', fieldForHeader('Cantidad a mano'), 'theoretical');
+check('Unidad de medida', fieldForHeader('Unidad de medida'), 'uom');
+check('Categoria del producto', fieldForHeader('Categoría del producto'), 'category');
+check('columna de conteo no se confunde con categoria', fieldForHeader('Categoría del producto/# Productos'), null);
+check('Referencia interna', fieldForHeader('Referencia interna'), 'code');
+check('Nombre', fieldForHeader('Nombre'), 'name');
+
+const exportOdoo = 'Referencia interna;Nombre;Unidad de medida;Cantidad a la mano\r\nABR023;"ABRAZADERA EMT 1 1/2"" DE 1 PATA";PZA;30\r\n';
+const { products: exportados } = rowsToProducts(parseDelimited(exportOdoo));
+check('export real: un producto', exportados.length, 1);
+check('export real: cantidad parseada', exportados[0].theoretical, 30);
+check('export real: nombre con pulgadas', exportados[0].name, 'ABRAZADERA EMT 1 1/2" DE 1 PATA');
 
 console.log('\n== lista de catálogos del repositorio ==');
 check('sin JSON usa el catálogo por defecto', normalizeCatalogList(null).map((c) => c.archivo), ['catalogo.csv']);

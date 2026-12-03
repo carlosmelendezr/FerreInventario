@@ -1,7 +1,7 @@
 [
   {
-    "nombre": "Catálogo de ejemplo",
+    "nombre": "Catálogo Ferrelink",
     "archivo": "catalogo.csv",
-    "descripcion": "20 productos de ferretería para probar la app"
+    "descripcion": "80 productos de Odoo (product.template)"
   }
 ]

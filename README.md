@@ -72,7 +72,9 @@ data/catalogos.json    ← opcional: lista de catálogos disponibles
 
 El service worker sirve `data/` **siempre desde la red** cuando hay conexión, así que un `push` se ve al instante en el teléfono; sin conexión usa la última copia descargada.
 
-> Reemplaza el `data/catalogo.csv` de ejemplo por tu catálogo real: ahora mismo contiene 20 productos de prueba.
+**Contenido actual:** los 80 productos del export de Odoo `Producto (product.template)`, con 11.571 unidades teóricas en total. Se conservaron las columnas `Referencia interna`, `Nombre`, `Unidad de medida` y `Cantidad a la mano`; se descartó la columna de categoría porque Odoo la exportó como *# Productos* (un número), no como nombre.
+
+> Los 80 productos vienen **sin código de barras**, porque `product.template` no incluye ese campo. Si quieres poder escanear, exporta desde **Productos → Variantes** (`product.product`) agregando la columna `Código de barras`; el resto funciona igual.
 
 ### Opción B — Exportar desde Odoo y subirlo desde el teléfono
 
