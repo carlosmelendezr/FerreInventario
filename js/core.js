@@ -31,7 +31,16 @@ export function normalizeKey(h) {
   return fold(h).replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-/** Número tolerante: "1.234,50", "1,234.50", "12 uds" -> 1234.5 */
+/**
+ * Número tolerante: "1.234,50", "1,234.50", "12 uds" -> 1234.5
+ *
+ * Criterio, sin adivinar el país:
+ *  - Con los dos separadores, el último es el decimal.
+ *  - Con un solo separador, es decimal ("22.903" son veintidós milésimas y
+ *    "1,5" es uno y medio). Odoo exporta con punto decimal, así que adivinar
+ *    "miles" aquí convertiría 22,903 kg en 22.903 kg.
+ *  - Si el separador se repite (1.234.567 / 1,234,567) son separadores de miles.
+ */
 export function parseNumber(value, fallback = 0) {
   if (value == null || value === '') return fallback;
   if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
@@ -49,15 +58,14 @@ export function parseNumber(value, fallback = 0) {
     } else {
       s = s.replace(/,/g, '');
     }
-  } else if (hasComma) {
-    // "1,234" con 3 decimales es ambiguo: se asume decimal si no son 3 dígitos
-    const parts = s.split(',');
-    s = parts.length === 2 && parts[1].length === 3 ? s.replace(',', '') : s.replace(',', '.');
-  } else if (hasDot) {
-    // Mismo criterio al revés: "1.150" en formato es-VE son mil ciento cincuenta,
-    // no 1,15. Solo aplica con 3 dígitos exactos y parte entera de 1 a 3.
-    const m = s.match(/^(-?)(\d{1,3})\.(\d{3})$/);
-    if (m && m[2] !== '0') s = m[1] + m[2] + m[3];
+  } else if (hasComma || hasDot) {
+    const sep = hasComma ? ',' : '.';
+    const partes = s.split(sep);
+    if (partes.length > 2) {
+      s = partes.join('');
+    } else {
+      s = s.replace(sep, '.');
+    }
   }
 
   const n = Number(s.replace(/[^0-9.\-+]/g, ''));

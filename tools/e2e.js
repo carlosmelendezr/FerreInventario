@@ -260,21 +260,21 @@ async function main() {
   const statsNow = (await cdp.eval('document.querySelector("#statsRow").textContent')).replace(/\s+/g, ' ');
   ok('total esperado tras importar', new RegExp(`2\\s*de ${expectedTotal}`).test(statsNow), `${statsNow} (esperado 2 de ${expectedTotal})`);
 
-  // Las cantidades teóricas del CSV tienen que llegar a la lista.
+  // La lista pagina a 120: se comprueba el aviso y luego un producto concreto.
   await cdp.eval(`(() => { document.querySelector('[data-view="count"]').click(); const s = document.querySelector('#search'); s.value = ''; s.dispatchEvent(new Event('input', {bubbles:true})); return true; })()`);
   await sleep(400);
-  const filas = await cdp.eval(`Array.from(document.querySelectorAll('#results .item')).map((el) => {
-    const code = el.querySelector('.item-sub code');
-    const d = el.querySelector('.item-diff');
-    return [code ? code.textContent.trim() : '', d ? d.textContent.trim() : ''];
-  })`);
-  const repoCodes = new Set(repoProducts.filter((p) => p.code).map((p) => p.code));
-  const sumaTeorica = filas
-    .filter(([code, txt]) => repoCodes.has(code) && txt.startsWith('teórico'))
-    .map(([, txt]) => core.parseNumber(txt.replace('teórico', '')))
-    .reduce((a, b) => a + b, 0);
-  const esperadoConCodigo = repoProducts.filter((p) => p.code).reduce((n, p) => n + p.theoretical, 0);
-  ok('las cantidades teóricas llegan completas', Math.abs(sumaTeorica - esperadoConCodigo) < 0.01, `${sumaTeorica} vs ${esperadoConCodigo}`);
+
+  if (expectedTotal > 120) {
+    const aviso = (await cdp.eval('document.querySelector("#results").textContent')).replace(/\s+/g, ' ');
+    ok('la lista avisa cuando está paginada', new RegExp(`Mostrando 120 de ${expectedTotal}`).test(aviso), aviso.slice(-80));
+  }
+
+  const top = repoProducts.slice().sort((a, b) => b.theoretical - a.theoretical)[0];
+  await cdp.eval(`(() => { const s = document.querySelector('#search'); s.value = ${JSON.stringify(top.code)}; s.dispatchEvent(new Event('input', {bubbles:true})); return true; })()`);
+  await sleep(400);
+  const primero = (await cdp.eval('(() => { const el = document.querySelector("#results .item"); return el ? el.textContent.replace(/\\s+/g, " ").trim() : ""; })()')).trim();
+  const esperado = 'teórico ' + core.formatNumber(top.theoretical);
+  ok('el stock teórico coincide con el CSV', primero.includes(esperado), `${primero.slice(0, 90)} | buscado: ${esperado} (${top.code})`);
   await cdp.shot('09-repositorio.png');
 
   // Reimportar el mismo archivo no debe duplicar nada ni tocar los conteos.

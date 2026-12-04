@@ -72,9 +72,17 @@ data/catalogos.json    ← opcional: lista de catálogos disponibles
 
 El service worker sirve `data/` **siempre desde la red** cuando hay conexión, así que un `push` se ve al instante en el teléfono; sin conexión usa la última copia descargada.
 
-**Contenido actual:** los 80 productos del export de Odoo `Producto (product.template)`, con 11.571 unidades teóricas en total. Se conservaron las columnas `Referencia interna`, `Nombre`, `Unidad de medida` y `Cantidad a la mano`; se descartó la columna de categoría porque Odoo la exportó como *# Productos* (un número), no como nombre.
+Para convertir un export nuevo de Odoo sin tocar el archivo a mano:
 
-> Los 80 productos vienen **sin código de barras**, porque `product.template` no incluye ese campo. Si quieres poder escanear, exporta desde **Productos → Variantes** (`product.product`) agregando la columna `Código de barras`; el resto funciona igual.
+```bash
+python tools/preparar-catalogo.py "C:\Users\...\Producto (product.template).csv"
+```
+
+Toma las columnas por nombre (el orden da igual), descarta la de categoría, escribe `data/catalogo.csv` en `;` con BOM y muestra cuántos productos son nuevos, cuántos desaparecieron y qué cantidades cambiaron.
+
+**Contenido actual:** los 631 productos del export de Odoo `Producto (product.template)`, con 80.825 unidades teóricas en total (508 con stock, 123 en cero). Se conservaron las columnas `Referencia interna`, `Nombre`, `Unidad de medida` y `Cantidad a la mano`; se descartó la columna de categoría porque Odoo la exportó como *# Productos* (un número), no como nombre.
+
+> Los 631 productos vienen **sin código de barras**: la columna existe en el export pero está vacía en Odoo. Si quieres poder escanear, exporta desde **Productos → Variantes** (`product.product`) agregando la columna `Código de barras`; el resto funciona igual.
 
 ### Opción B — Exportar desde Odoo y subirlo desde el teléfono
 
@@ -174,6 +182,7 @@ data/catalogos.json     lista opcional de catálogos publicados
 icons/                  iconos 192, 512 y apple-touch
 sample/                 catálogo de ejemplo para probar
 tools/serve.js          servidor estático local
+tools/preparar-catalogo.py  convierte un export de Odoo al CSV publicado
 tools/e2e.js            prueba de extremo a extremo vía DevTools Protocol
 tests/test-core.js      pruebas de la lógica
 ```

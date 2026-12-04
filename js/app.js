@@ -203,7 +203,7 @@ function renderCountList() {
     return;
   }
 
-  let list = core.searchProducts(state.products, state.query, 120);
+  let list = core.searchProducts(state.products, state.query, 3000);
 
   if (state.countFilter === 'pending') list = list.filter((p) => !countFor(p));
   if (state.countFilter === 'counted') list = list.filter((p) => countFor(p));
@@ -216,7 +216,13 @@ function renderCountList() {
     return;
   }
 
-  container.innerHTML = list.map(itemHtml).join('');
+  const limite = 120;
+  const visibles = list.slice(0, limite);
+  container.innerHTML =
+    visibles.map(itemHtml).join('') +
+    (list.length > limite
+      ? `<p class="muted" style="text-align:center;padding:10px">Mostrando ${limite} de ${list.length}. Escribe para buscar el resto.</p>`
+      : '');
 }
 
 function productItemHtml(product) {
