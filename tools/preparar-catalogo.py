@@ -139,6 +139,11 @@ def main():
     parser.add_argument("origen", help="CSV exportado de Odoo")
     parser.add_argument("--out", default=str(SALIDA_POR_DEFECTO), help="destino (por defecto data/catalogo.csv)")
     parser.add_argument("--dry-run", action="store_true", help="solo muestra el resumen, no escribe")
+    parser.add_argument(
+        "--cero",
+        action="store_true",
+        help="pone todas las cantidades en 0 (inventario inicial: todo lo contado será diferencia)",
+    )
     args = parser.parse_args()
 
     origen = pathlib.Path(args.origen)
@@ -148,6 +153,14 @@ def main():
 
     registros, separador, con_bom = leer(origen)
     antes = leer_publicado(destino)
+
+    if args.cero:
+        con_stock = sum(1 for r in registros if float(r["qty"]) != 0)
+        suma_previa = sum(float(r["qty"]) for r in registros)
+        for r in registros:
+            r["qty"] = "0"
+        antes = {}  # el diff contra el publicado no aporta cuando se pone todo a cero
+        print(f"inventario a cero: {len(registros)} productos · {con_stock} tenían stock · {suma_previa:g} unidades anuladas")
 
     print(f"origen: {origen.name}")
     print(f"  separador detectado: {separador!r} · BOM: {'sí' if con_bom else 'no'} · filas: {len(registros)}")

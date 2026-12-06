@@ -80,7 +80,15 @@ python tools/preparar-catalogo.py "C:\Users\...\Producto (product.template).csv"
 
 Toma las columnas por nombre (el orden da igual), descarta la de categoría, escribe `data/catalogo.csv` en `;` con BOM y muestra cuántos productos son nuevos, cuántos desaparecieron y qué cantidades cambiaron.
 
-**Contenido actual:** los 631 productos del export de Odoo `Producto (product.template)`, con 80.825 unidades teóricas en total (508 con stock, 123 en cero). Se conservaron las columnas `Referencia interna`, `Nombre`, `Unidad de medida` y `Cantidad a la mano`; se descartó la columna de categoría porque Odoo la exportó como *# Productos* (un número), no como nombre.
+Para dejar todo el inventario en cero (conteo inicial):
+
+```bash
+python tools/preparar-catalogo.py data/catalogo.csv --cero
+```
+
+Así cada producto arranca con teórico 0 y todo lo que se cuente queda como diferencia, que es lo que se quiere cuando se está levantando el inventario desde cero.
+
+**Contenido actual:** los 631 productos del export de Odoo `Producto (product.template)`, con el **inventario a cero a propósito** (conteo inicial). Antes de ponerlo a cero el archivo traía 80.825 unidades en 508 productos; para volver a esa versión basta reconvertir el export original. Se conservaron las columnas `Referencia interna`, `Nombre`, `Unidad de medida` y `Cantidad a la mano`; se descartó la columna de categoría porque Odoo la exportó como *# Productos* (un número), no como nombre.
 
 > Los 631 productos vienen **sin código de barras**: la columna existe en el export pero está vacía en Odoo. Si quieres poder escanear, exporta desde **Productos → Variantes** (`product.product`) agregando la columna `Código de barras`; el resto funciona igual.
 
