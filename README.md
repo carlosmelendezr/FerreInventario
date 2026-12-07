@@ -88,9 +88,9 @@ python tools/preparar-catalogo.py data/catalogo.csv --cero
 
 Así cada producto arranca con teórico 0 y todo lo que se cuente queda como diferencia, que es lo que se quiere cuando se está levantando el inventario desde cero.
 
-**Contenido actual:** los 631 productos del export de Odoo `Producto (product.template)`, con el **inventario a cero a propósito** (conteo inicial). Antes de ponerlo a cero el archivo traía 80.825 unidades en 508 productos; para volver a esa versión basta reconvertir el export original. Se conservaron las columnas `Referencia interna`, `Nombre`, `Unidad de medida` y `Cantidad a la mano`; se descartó la columna de categoría porque Odoo la exportó como *# Productos* (un número), no como nombre.
+**Contenido actual:** los **735 productos** del export de Odoo `Producto (product.template)`, con el **inventario a cero a propósito** (conteo inicial). Antes de ponerlo a cero el archivo traía 95.028,7 unidades en 491 productos; para volver a esa versión basta reconvertir el export original. Se conservan `Referencia interna`, `Nombre`, `Unidad de medida`, `Categoría del producto`, `Código de barras` y `Cantidad a la mano` (21 categorías con nombre).
 
-> Los 631 productos vienen **sin código de barras**: la columna existe en el export pero está vacía en Odoo. Si quieres poder escanear, exporta desde **Productos → Variantes** (`product.product`) agregando la columna `Código de barras`; el resto funciona igual.
+> Solo **4 de los 735** tienen código de barras en Odoo (`DES020`, `ESP030`, `REM010` y `TOM104`); los otros 731 se cuentan por nombre o referencia. Si cargas más códigos en Odoo y vuelves a exportar, el escaneo empieza a funcionar para ellos.
 
 ### Opción B — Exportar desde Odoo y subirlo desde el teléfono
 

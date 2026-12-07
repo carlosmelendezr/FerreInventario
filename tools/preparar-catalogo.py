@@ -29,6 +29,7 @@ CAMPOS = [
     ("code", ["referencia interna", "referencia", "default code", "codigo", "sku", "ref"]),
     ("name", ["nombre", "name", "producto", "descripcion"]),
     ("uom", ["unidad de medida", "udm", "unidad", "uom"]),
+    ("category", ["categoria del producto", "categoria", "categ", "category", "familia"]),
     ("barcode", ["codigo de barras", "barcode", "ean", "ean13", "upc"]),
     ("qty", ["cantidad a la mano", "cantidad a mano", "cantidad disponible", "cantidad", "stock", "existencia"]),
 ]
@@ -101,6 +102,7 @@ def leer(origen):
             "code": ref,
             "name": nombre or ref,
             "uom": valor("uom"),
+            "category": valor("category"),
             "barcode": valor("barcode"),
             "qty": cantidad,
         })
@@ -109,7 +111,11 @@ def leer(origen):
 
 def escribir(destino, registros):
     columnas = ["Referencia interna", "Nombre", "Unidad de medida"]
-    if any(r["barcode"] for r in registros):
+    incluir_categoria = any(r.get("category") for r in registros)
+    incluir_barcode = any(r["barcode"] for r in registros)
+    if incluir_categoria:
+        columnas.append("Categoría del producto")
+    if incluir_barcode:
         columnas.append("Código de barras")
     columnas.append("Cantidad a la mano")
 
@@ -118,7 +124,9 @@ def escribir(destino, registros):
     escritor.writerow(columnas)
     for r in registros:
         fila = [r["code"], r["name"], r["uom"]]
-        if "Código de barras" in columnas:
+        if incluir_categoria:
+            fila.append(r.get("category", ""))
+        if incluir_barcode:
             fila.append(r["barcode"])
         fila.append(r["qty"])
         escritor.writerow(fila)
@@ -165,6 +173,8 @@ def main():
     print(f"origen: {origen.name}")
     print(f"  separador detectado: {separador!r} · BOM: {'sí' if con_bom else 'no'} · filas: {len(registros)}")
     print(f"  con código de barras: {sum(1 for r in registros if r['barcode'])}")
+    if any(r.get("category") for r in registros):
+        print(f"  categorías distintas: {len({r['category'] for r in registros if r['category']})}")
     print(f"  sin referencia: {sum(1 for r in registros if not r['code'])}")
     print(f"  suma de cantidades: {sum(float(r['qty']) for r in registros):g}")
     print(f"  en cero: {sum(1 for r in registros if float(r['qty']) == 0)}")
